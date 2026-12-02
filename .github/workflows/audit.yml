@@ -1,0 +1,27 @@
+name: Audit historique
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: git clone --depth 1 https://github.com/Menardo79/robot-trading-v7.git v7-source
+      - run: node --check diagnostic.cjs && node diagnostic.cjs --test
+      - run: |
+          mkdir -p data
+          node --max-old-space-size=5500 diagnostic.cjs v7-source 2026-12-01 > data/audit.json
+          node -e "const r=require('./data/audit.json'); if(r.rows.length!==486 || r.endExclusive!=='2026-12-02T00:00:00.000Z' || r.rows.some(x=>x.blocked===null)) throw Error('Audit incomplet'); console.log(r.rows.length+' evaluations');"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audit-2026-12-01
+          path: data/audit.json
+          retention-days: 3
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/audit.json
+          if ! git diff --cached --quiet; then git commit -m "Publish historical signal audit"; git push; fi
