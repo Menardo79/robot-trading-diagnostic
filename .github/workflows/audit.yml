@@ -14,12 +14,16 @@ jobs:
       - run: |
           mkdir -p data
           node --max-old-space-size=5500 diagnostic.cjs v7-source 2026-12-01 > data/audit.json
-          node -e "const r=require('./data/audit.json'); if(r.rows.length!==486 || r.endExclusive!=='2026-12-02T00:00:00.000Z' || r.rows.some(x=>x.blocked===null)) throw Error('Audit incomplet'); console.log(r.rows.length+' evaluations');"
+      - name: Validate coverage and indicators
+        run: |
+          node -e "const r=require('./data/audit.json'); const missing=r.rows.filter(x=>x.blocked===null); console.log(JSON.stringify({evaluations:r.rows.length,expected:486,endExclusive:r.endExclusive,missing:missing.length,examples:missing.slice(0,10)},null,2)); if(r.rows.length!==486 || r.endExclusive!=='2026-12-02T00:00:00.000Z' || missing.length) throw Error('Audit incomplet: voir couverture ci-dessus');"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: audit-2026-12-01
           path: data/audit.json
           retention-days: 3
+          if-no-files-found: warn
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
